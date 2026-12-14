@@ -104,7 +104,7 @@ ggplot(df.mle[df.mle$boundry & df.mle$convergence==0 & df.mle$model.code %in% se
 ggplot(df.mle[df.mle$boundry & df.mle$convergence==0 & df.mle$model.code %in% sel,],aes(par,mle,fill=phi.sdep)) + geom_boxplot() + facet_wrap(~model.code) + geom_point(aes(par,true),col="darkorange")
 
 df.est <- data.frame("model.code"=1:nrow(df.models),
-                     "est"=sapply(1:nrow(df.models),function(x) sum(df.mle[df.mle$model.code==x,]$estimatable))/(n*tls),
+                     "est"=sapply(1:nrow(df.models),function(x) sum(df.mle[df.mle$model.code==x,]$estimatable))/(2*89*tls),
                      "phi.sdep"=nphis>2,
                      "npars"=tls)
 
@@ -112,4 +112,7 @@ ggplot(df.est,aes(model.code,est)) + geom_col()
 ggplot(df.est,aes(model.code,est,fill=phi.sdep)) + geom_col()
 ggplot(df.est,aes(model.code,est,fill=npars)) + geom_col()
 
-
+df.mle.sim <- df.mle
+load("ms.RData")
+df.models <- cbind(df.models,"estimatable"=df.est$est>0.75)
+df.aic <- cbind(df.aic,"ave"=df.est$est,"estimatable"=df.models$estimatable)
