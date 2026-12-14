@@ -35,7 +35,7 @@ if(l==1){
                    mv=mv,
                    i=i,
                    control=list(maxit=10000,fnscale=-1),
-                   # hessian=TRUE
+                   hessian=TRUE
                    )
       return(c(opp,list("start"=starter)))
     })
@@ -48,6 +48,7 @@ if(l==1){
                    "value"=NA,
                    "counts"=NA,
                    "convergence"=NA,
+                   "hessian"=array(NA,dim=c(tls[i],tls[i])),
                    "message"=NULL)
     return(rtnobj)
   }
@@ -142,10 +143,19 @@ if(l==1){
   
   par.names <- lapply(1:nrow(df.models),function(i) par.name.fun(i) )
   
+  hess.fun <- function(hessian){
+    if((det(-hessian)<0.001) | (sum(is.na(hessian))>0)){
+      return(rep(NA,dim(hessian)[1]))
+    }else{
+      return(diag(solve(-hessian)))
+    }
+  }
+  
   df.mle <- data.frame("par"=unlist(par.names),
                        "mle"=unlist(lapply(1:nrow(df.models),function(i) logistic(selected[[i]]$par))),
                        "aic"=rep(aic.sel,tls),
                        "value"=rep(sapply(1:nrow(df.models),function(x) selected[[x]]$value),tls),
+                       "var"=unlist(lapply(1:nrow(df.models),function(i) hess.fun(selected[[i]]$hessian))),
                        "convergence"=rep(unlist(lapply(1:nrow(df.models),function(i) selected[[i]]$convergence)),tls),
                        "model.code"=rep(df.models$model.code,tls))
   
@@ -153,6 +163,7 @@ if(l==1){
                         "mle"=unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:length(seeds),function(x) logistic(op2[[i]][[x]]$par))))),
                         "aic"=rep(unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:length(seeds),function(x) 2*tls[i] - 2*op2[[i]][[x]]$value)))),rep(tls,each=length(seeds))),
                         "value"=rep(unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:length(seeds),function(x) op2[[i]][[x]]$value)))),rep(tls,each=length(seeds))),
+                        "var"=unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:length(seeds),function(x) hess.fun(op2[[i]][[x]]$hessian))))),
                         "convergence"=rep(unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:length(seeds),function(x) op2[[i]][[x]]$convergence)))),rep(tls,each=length(seeds))),
                         "model.code"=rep(df.models$model.code,tls*length(seeds)),
                         "rep"=unlist(lapply(1:nrow(df.models),function(i)rep(1:length(seeds),each=tls[i]))),

@@ -101,20 +101,20 @@ if(l==1){
   mv <- lapply(1:nrow(df.models),function(i) mclapply(1:n,function(x) suff.stat(dat[[i]][[x]]),mc.cores=cores))
   print("sufficient statistics calculated")
   
-  op <- mclapply(1:nrow(df.models),function(i){
-    lapply(1:n,function(x){
+  op <- lapply(1:nrow(df.models),function(i){
+    mclapply(1:n,function(x){
       starter <- theta[[i]]
       opp <- optim(starter,
                    ll.m,
                    mv=mv[[i]][[x]],
                    i=i,
                    control=list(maxit=10000,fnscale=-1),
-                   # hessian=TRUE
+                   hessian=TRUE
       )
       print(paste0("i=",i,", x=",x))
       return(c(opp,list("true"=starter)))
-    })
-  },mc.cores=cores)
+    },mc.cores=cores)
+  })
   
   print("optimisation complete")
   
@@ -125,6 +125,7 @@ if(l==1){
                    "value"=NA,
                    "counts"=NA,
                    "convergence"=NA,
+                   "hessian"=array(NA,dim=c(tls[i],tls[i])),
                    "message"=NULL)
     return(rtnobj)
   }
@@ -180,6 +181,15 @@ if(l==1){
     return(c(phi.name,delta.name,kappa.name,rho.name,gamma.name,p.name))
   }
   
+  hess.fun <- function(hessian){
+    # if(((det(-hessian)<0.001) & (det(-hessian)>-0.001)) | (sum(is.na(hessian))>0)){
+    if(rcond(-hessian)< .Machine$double.eps){
+      return(rep(NA,dim(hessian)[1]))
+    }else{
+      return(diag(solve(-hessian)))
+    }
+  }
+  
   par.names <- lapply(1:nrow(df.models),function(i) par.name.fun(i) )
   
   df.mle <- data.frame("par"=unlist(sapply(par.names,rep,n)),
@@ -187,9 +197,17 @@ if(l==1){
                        "true"=unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:n,function(x) logistic(op2[[i]][[x]]$true))))),
                        "value"=rep(unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:n,function(x) op2[[i]][[x]]$value)))),rep(tls,each=n)),
                        "convergence"=rep(unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:n,function(x) op2[[i]][[x]]$convergence)))),rep(tls,each=n)),
+                       "var"=unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:n,function(x) hess.fun(op2[[i]][[x]]$hessian))))),
                        "model.code"=rep(df.models$model.code,tls*n),
-                       "rep"=unlist(lapply(1:nrow(df.models),function(i)rep(1:n,each=tls[i]))),
-                       "aic"=rep(unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:n,function(x) 2*tls[i] - 2*op2[[i]][[x]]$value)))),rep(tls,each=n)))
+                       "hess"=unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:n,function(x) hess.fun(op2[[i]][[x]]$hessian))))),
+                       "rep"=unlist(lapply(1:nrow(df.models),function(i) rep(1:n,each=tls[i]))),
+                       "aic"=rep(unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:n,function(x) 2*tls[i] - 2*op2[[i]][[x]]$value)))),rep(tls,each=n)),
+                       "estimatable"=unlist(lapply(1:nrow(df.models),function(i) unlist(lapply(1:n,function(x){ 
+                                                 if(sum(is.na(hess.fun(op2[[i]][[x]]$hessian)))==tls[i]){
+                                                   return(rep(FALSE,tls[i]))
+                                                 }else{
+                                                   return(rep(TRUE,tls[i]))
+                                                 }})))))
   
   save(df.mle,file="model.sim.RData")
   save(df.mle,op,file="model.sim.big.RData")

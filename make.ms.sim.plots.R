@@ -2,6 +2,8 @@ library(ggplot2)
 load("model.sim.RData")
 load("real.data.funcs.RData")
 load("df.models.RData")
+Time <- 16
+states <- c("N","B1","LB","L_B","LB_","L_B_","S")
 
 tls <- sapply(1:nrow(df.models),function(i) theta.length(i))
 
@@ -81,5 +83,33 @@ ggplot(df.rmse2,aes(model.code,AveRMSE,fill=phi.sdep)) + geom_col()
 ggplot(df.rmse2,aes(model.code,AveRMSE,fill=npars)) + geom_col()
 ggplot(df.rmse2,aes(AveRMSE,npars,col=phi.sdep)) + geom_point()
 
+View(df.mle[df.mle$model.code==which.max(df.rmse2$AveRMSE),])
+
+boundry <- function(i){
+  df <- df.mle[df.mle$model.code==i,]
+  isb <- (df$mle<=0.025) | (df$mle>=0.975)
+  return(isb)
+}
+
+df.mle <- cbind(df.mle, "boundry"=(df.mle$mle<=0.025) | (df.mle$mle>=0.975))
+df.mle <- cbind(df.mle, "npars"=rep(tls,tls*2*89))
+df.mle <- cbind(df.mle, "phi.sdep"=rep(nphis>2,tls*2*89))
+
+ggplot(df.mle[df.mle$boundry & df.mle$convergence==0,],aes(model.code,fill=as.factor(npars))) + geom_bar()
+ggplot(df.mle[df.mle$boundry & df.mle$convergence==0,],aes(model.code,fill=phi.sdep)) + geom_bar()
+
+sel <- df.rmse2$model.code[df.rmse2$AveRMSE<0.2]
+
+ggplot(df.mle[df.mle$boundry & df.mle$convergence==0 & df.mle$model.code %in% sel,],aes(par,mle,fill=as.factor(npars))) + geom_boxplot() + facet_wrap(~model.code) + geom_point(aes(par,true),col="darkorange")
+ggplot(df.mle[df.mle$boundry & df.mle$convergence==0 & df.mle$model.code %in% sel,],aes(par,mle,fill=phi.sdep)) + geom_boxplot() + facet_wrap(~model.code) + geom_point(aes(par,true),col="darkorange")
+
+df.est <- data.frame("model.code"=1:nrow(df.models),
+                     "est"=sapply(1:nrow(df.models),function(x) sum(df.mle[df.mle$model.code==x,]$estimatable))/(n*tls),
+                     "phi.sdep"=nphis>2,
+                     "npars"=tls)
+
+ggplot(df.est,aes(model.code,est)) + geom_col()
+ggplot(df.est,aes(model.code,est,fill=phi.sdep)) + geom_col()
+ggplot(df.est,aes(model.code,est,fill=npars)) + geom_col()
 
 
